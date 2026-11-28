@@ -10,6 +10,8 @@ assert cfg["packageName"]=="app.similora.mobile"
 assert cfg["versionCode"]==1 and cfg["versionName"]=="3.0.0"
 assert re.search(r'<manifest[^>]*package="app\.similora\.mobile"',manifest)
 assert 'android:authorities="app.similora.mobile.updates"' in manifest
+assert 'android:name="org.similora.app.MainActivity"' in manifest
+assert 'android:name="org.similora.app.UpdateFileProvider"' in manifest
 assert 'UpdateConfig.PACKAGE_NAME.equals(p.getString("packageName"))' in updates
 assert cfg["packageName"] in (root/"src/org/similora/app/UpdateConfig.java").read_text()
 envelope=json.loads((root/"similora-update.json").read_text())
