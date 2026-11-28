@@ -38,6 +38,8 @@ class NewIdentityTests(unittest.TestCase):
             self.assertIn('android:versionCode="1"', manifest)
             self.assertIn('android:versionName="3.0.0"', manifest)
             self.assertIn('android:authorities="app.similora.mobile.updates"', manifest)
+            self.assertIn('android:name="org.similora.app.MainActivity"', manifest)
+            self.assertIn('android:name="org.similora.app.UpdateFileProvider"', manifest)
             cfg = json.loads((root / "release-config.json").read_text())
             self.assertEqual(cfg["packageName"], "app.similora.mobile")
             self.assertEqual(cfg["apkCertificateSha256"], "a" * 64)
