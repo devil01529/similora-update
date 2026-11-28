@@ -27,6 +27,12 @@ if len(key) < 256:
 
 manifest = ROOT / "AndroidManifest.xml"
 s = manifest.read_text()
+# This generator is deliberately one-shot. Never rotate an installed app's keys on a rerun.
+if 'package="org.similora.app"' not in s:
+    raise SystemExit("A new identity is already initialized; do not generate replacement keys again")
+existing_config = ROOT / "release-config.json"
+if existing_config.exists() and json.loads(existing_config.read_text()).get("packageName") != "org.similora.app":
+    raise SystemExit("A new signing identity is already initialized; use the existing owner keys")
 s, n1 = re.subn(r'(<manifest\b[^>]*\bpackage=")[^"]+(")', lambda m: m.group(1) + a.package + m.group(2), s, count=1)
 if n1 != 1:
     raise SystemExit("Could not update Android manifest package")
