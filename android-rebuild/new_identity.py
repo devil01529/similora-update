@@ -27,7 +27,7 @@ if len(key) < 256:
 
 manifest = ROOT / "AndroidManifest.xml"
 s = manifest.read_text()
-s, n1 = re.subn(r'(<manifest\\b[^>]*\\bpackage=")[^"]+(")', lambda m: m.group(1) + a.package + m.group(2), s, count=1)
+s, n1 = re.subn(r'(<manifest\b[^>]*\bpackage=")[^"]+(")', lambda m: m.group(1) + a.package + m.group(2), s, count=1)
 if n1 != 1:
     raise SystemExit("Could not update Android manifest package")
 s, n2 = re.subn(r'android:versionCode="[^"]+"', 'android:versionCode="' + str(a.version_code) + '"', s, count=1)
