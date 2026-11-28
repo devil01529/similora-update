@@ -2,7 +2,7 @@ name: Build first Similora APK (new identity)
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: similora-first-new-identity
   cancel-in-progress: false
@@ -14,7 +14,7 @@ jobs:
       - name: Checkout complete source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          persist-credentials: false
+          persist-credentials: true
       - name: Require owner backup passphrase
         env:
           SIMILORA_BACKUP_PASSPHRASE: ${{ secrets.SIMILORA_BACKUP_PASSPHRASE }}
@@ -104,6 +104,16 @@ jobs:
             android-rebuild/release-config.json
           if-no-files-found: error
           retention-days: 30
+      - name: Persist the public identity and update trust anchor
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android-rebuild/AndroidManifest.xml android-rebuild/release-config.json android-rebuild/src/org/similora/app/UpdateConfig.java android-rebuild/src/org/similora/app/AppUpdates.java android-rebuild/similora-update.json
+          git diff --cached --check
+          git commit -m "Initialize Similora 3.0.0 new signing identity"
+          git push origin HEAD:main
       - name: Clean signing material from runner
         if: always()
         run: rm -rf /tmp/similora-signing /tmp/similora-tools /tmp/similora-assets /tmp/Similora-OWNER-SIGNING-BACKUP.tar.gz /tmp/similora-release-notes.txt
