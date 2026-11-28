@@ -35,8 +35,10 @@ s, n3 = re.subn(r'android:versionName="[^"]+"', 'android:versionName="' + a.vers
 s, n4 = re.subn(r'android:authorities="[^"]+"', 'android:authorities="' + a.package + '.updates"', s, count=1)
 # Manifest-relative component names would resolve against the new application ID.
 # The Java source package intentionally remains org.similora.app.
-s, n5 = re.subn(r'android:name="\\.MainActivity"', 'android:name="org.similora.app.MainActivity"', s, count=1)
-s, n6 = re.subn(r'android:name="\\.UpdateFileProvider"', 'android:name="org.similora.app.UpdateFileProvider"', s, count=1)
+n5 = s.count('android:name=".MainActivity"')
+s = s.replace('android:name=".MainActivity"', 'android:name="org.similora.app.MainActivity"', 1)
+n6 = s.count('android:name=".UpdateFileProvider"')
+s = s.replace('android:name=".UpdateFileProvider"', 'android:name="org.similora.app.UpdateFileProvider"', 1)
 if (n2, n3, n4, n5, n6) != (1, 1, 1, 1, 1):
     raise SystemExit("Could not update manifest version, provider authority or component classes")
 manifest.write_text(s)
