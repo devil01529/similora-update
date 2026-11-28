@@ -16,7 +16,7 @@ class NewIdentityTests(unittest.TestCase):
             (root / "AndroidManifest.xml").write_text(
                 '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
                 'package="org.similora.app" android:versionCode="9" android:versionName="2.0.8">'
-                '<application><provider android:authorities="org.similora.app.updates"/></application></manifest>'
+                '<application><activity android:name=".MainActivity"/><provider android:name=".UpdateFileProvider" android:authorities="org.similora.app.updates"/></application></manifest>'
             )
             (source / "UpdateConfig.java").write_text("package org.similora.app;")
             (source / "AppUpdates.java").write_text(
