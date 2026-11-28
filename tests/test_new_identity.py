@@ -22,7 +22,8 @@ class NewIdentityTests(unittest.TestCase):
             (source / "AppUpdates.java").write_text(
                 'if(!"org.similora.app".equals(p.getString("packageName"))) throw new SecurityException();'
             )
-            script = Path(__file__).resolve().parents[1] / "android-rebuild/new_identity.py"
+            script = root / "new_identity.py"
+            script.write_bytes((Path(__file__).resolve().parents[1] / "android-rebuild/new_identity.py").read_bytes())
             public_key = base64.b64encode(b"x" * 300).decode()
             subprocess.run([
                 sys.executable, str(script),
@@ -51,7 +52,8 @@ class NewIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d) / "android-rebuild"
             (root / "src/org/similora/app").mkdir(parents=True)
-            script = Path(__file__).resolve().parents[1] / "android-rebuild/new_identity.py"
+            script = root / "new_identity.py"
+            script.write_bytes((Path(__file__).resolve().parents[1] / "android-rebuild/new_identity.py").read_bytes())
             result = subprocess.run([
                 sys.executable, str(script),
                 "--package", "not-valid",
