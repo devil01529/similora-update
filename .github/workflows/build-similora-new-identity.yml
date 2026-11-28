@@ -1,0 +1,109 @@
+name: Build first Similora APK (new identity)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: similora-first-new-identity
+  cancel-in-progress: false
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout complete source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Require owner backup passphrase
+        env:
+          SIMILORA_BACKUP_PASSPHRASE: ${{ secrets.SIMILORA_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SIMILORA_BACKUP_PASSPHRASE" || ${#SIMILORA_BACKUP_PASSPHRASE} -lt 20 ]]; then
+            echo "::error::Add SIMILORA_BACKUP_PASSPHRASE in repository Actions secrets (at least 20 characters) before running this workflow."
+            exit 1
+          fi
+      - name: Install build and archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jre-headless openssl python3 p7zip-full
+      - name: Generate a fresh Android signer and update metadata key
+        shell: bash
+        env:
+          SIMILORA_BACKUP_PASSPHRASE: ${{ secrets.SIMILORA_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p /tmp/similora-signing
+          STORE_PASS="$(openssl rand -base64 36)"
+          printf '%s' "$STORE_PASS" > /tmp/similora-signing/store-password
+          keytool -genkeypair -noprompt -keystore /tmp/similora-signing/similora-release.p12 -storetype PKCS12 -storepass "$STORE_PASS" -keypass "$STORE_PASS" -alias similora -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Similora App, OU=Owner Release, O=Similora"
+          CERT="$(keytool -list -v -keystore /tmp/similora-signing/similora-release.p12 -storepass "$STORE_PASS" -alias similora | awk '/SHA256:/{gsub(":","",$2); print tolower($2); exit}')"
+          [[ "$CERT" =~ ^[0-9a-f]{64}$ ]]
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out /tmp/similora-signing/update-private.pem
+          openssl pkey -in /tmp/similora-signing/update-private.pem -pubout -outform DER -out /tmp/similora-signing/update-public.der
+          PUB="$(base64 -w0 /tmp/similora-signing/update-public.der)"
+          python3 android-rebuild/new_identity.py --package app.similora.mobile --version 3.0.0 --version-code 1 --certificate-sha256 "$CERT" --manifest-public-key "$PUB"
+          cp android-rebuild/release-config.json /tmp/similora-signing/release-config.json
+          openssl pkey -in /tmp/similora-signing/update-private.pem -noout -check
+      - name: Run repository regression tests
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Prepare pinned Android SDK and recovered clinical assets
+        run: |
+          set -euo pipefail
+          python3 android-rebuild/bootstrap_tools.py /tmp/similora-tools
+          python3 android-rebuild/prepare_assets.py /tmp/similora-assets
+      - name: Build APK with new identity
+        run: |
+          set -euo pipefail
+          python3 android-rebuild/build.py --tools /tmp/similora-tools --assets /tmp/similora-assets/assets --signing /tmp/similora-signing
+      - name: Sign update metadata for new identity
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'Similora 3.0.0 — first release under the new Android package identity. Includes the previous Similora clinical workspace and existing native functionality. This installs separately from older Similora versions.' > /tmp/similora-release-notes.txt
+          python3 android-rebuild/sign_update.py --apk android-rebuild/build/Similora-3.0.0.apk --signing /tmp/similora-signing --notes /tmp/similora-release-notes.txt
+          python3 android-rebuild/verify_new_identity.py
+      - name: Verify APK package, version and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=android-rebuild/build/Similora-3.0.0.apk
+          /tmp/similora-tools/android-15/aapt2 dump badging "$APK" | grep -F "package: name='app.similora.mobile' versionCode='1' versionName='3.0.0'"
+          java -jar /tmp/similora-tools/android-15/lib/apksigner.jar verify --verbose --print-certs "$APK" | tee /tmp/similora-apk-signature.txt
+          grep -F "$(python3 -c 'import json;print(json.load(open("android-rebuild/release-config.json"))["apkCertificateSha256"])')" /tmp/similora-apk-signature.txt
+          (cd android-rebuild/build && sha256sum Similora-3.0.0.apk > SHA256SUMS)
+      - name: Create encrypted owner signing backup
+        shell: bash
+        env:
+          SIMILORA_BACKUP_PASSPHRASE: ${{ secrets.SIMILORA_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          tar -czf /tmp/Similora-OWNER-SIGNING-BACKUP.tar.gz -C /tmp/similora-signing similora-release.p12 store-password update-private.pem release-config.json
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 250000 -in /tmp/Similora-OWNER-SIGNING-BACKUP.tar.gz -out android-rebuild/build/Similora-OWNER-SIGNING-BACKUP.tar.gz.enc -pass env:SIMILORA_BACKUP_PASSPHRASE
+          cat > android-rebuild/build/OWNER-BACKUP-README.txt <<'EOF'
+          OWNER-ONLY SIGNING BACKUP
+          This encrypted archive contains the Android APK signing keystore, its password, the update metadata private key, and the public release identity configuration.
+          Keep at least two offline copies. Store the encryption passphrase separately in a password manager. Never commit the decrypted contents or upload them as public files.
+          To decrypt: openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 -in Similora-OWNER-SIGNING-BACKUP.tar.gz.enc -out Similora-OWNER-SIGNING-BACKUP.tar.gz
+          Then extract the tar.gz archive in a private directory.
+          After downloading and verifying this backup, configure GitHub Actions secrets for future releases: ANDROID_KEYSTORE_BASE64 (base64 of the .p12), ANDROID_KEYSTORE_PASSWORD (contents of store-password), ANDROID_KEY_ALIAS (similora), UPDATE_PRIVATE_KEY_PEM (contents of update-private.pem). Keep SIMILORA_BACKUP_PASSPHRASE for future backup refreshes.
+          EOF
+      - name: Upload APK and encrypted owner backup (no public release)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Similora-3.0.0-new-identity-and-owner-backup
+          path: |
+            android-rebuild/build/Similora-3.0.0.apk
+            android-rebuild/build/SHA256SUMS
+            android-rebuild/build/Similora-OWNER-SIGNING-BACKUP.tar.gz.enc
+            android-rebuild/build/OWNER-BACKUP-README.txt
+            android-rebuild/similora-update.json
+            android-rebuild/release-config.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Clean signing material from runner
+        if: always()
+        run: rm -rf /tmp/similora-signing /tmp/similora-tools /tmp/similora-assets /tmp/Similora-OWNER-SIGNING-BACKUP.tar.gz /tmp/similora-release-notes.txt
