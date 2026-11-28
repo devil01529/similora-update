@@ -24,12 +24,10 @@ jobs:
           UPDATE_PRIVATE_KEY_PEM: ${{ secrets.UPDATE_PRIVATE_KEY_PEM }}
         run: |
           set -euo pipefail
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS UPDATE_PRIVATE_KEY_PEM; do
-            if [[ -z "${!name:-}" ]]; then
-              echo "::error::Missing required repository secret: $name"
-              exit 1
-            fi
-          done
+          [[ -n "$ANDROID_KEYSTORE_BASE64" ]] || { echo "::error::Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
+          [[ -n "$ANDROID_KEYSTORE_PASSWORD" ]] || { echo "::error::Missing ANDROID_KEYSTORE_PASSWORD"; exit 1; }
+          [[ -n "$ANDROID_KEY_ALIAS" ]] || { echo "::error::Missing ANDROID_KEY_ALIAS"; exit 1; }
+          [[ -n "$UPDATE_PRIVATE_KEY_PEM" ]] || { echo "::error::Missing UPDATE_PRIVATE_KEY_PEM"; exit 1; }
           if [[ "$ANDROID_KEY_ALIAS" != "similora" ]]; then
             echo "::error::Unexpected alias. The checked-in build script expects the recovered alias 'similora'."
             exit 1
