@@ -1,3 +1,15 @@
+# Similora Android — build source and signing continuity
+
+> **Current stable identity (supersedes the historical 2.0.x references below):** package `app.similora.mobile`, version `3.0.0`, versionCode `1`. This was created as a new app identity because the former signing credentials were unavailable. It installs separately from legacy Similora packages; do not uninstall the old app until records have been migrated and verified.
+
+> **Do not run `.github/workflows/build-similora-new-identity.yml` again.** It is a one-time identity bootstrap: it generates new keys and pushes identity files to `main`. A future update must use the exact existing owner-held `similora-release.p12` and `update-private.pem` from the encrypted owner backup. Never regenerate them for package `app.similora.mobile`.
+
+> **Production signing prerequisites:** the encrypted owner backup was generated with the first 3.0.0 build. Before a repeatable signed update build can run, configure the four repository Actions secrets from the owner's decrypted backup: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (value `similora`), and `UPDATE_PRIVATE_KEY_PEM`. Keep `SIMILORA_BACKUP_PASSPHRASE` separately for refreshing the encrypted owner backup. Secret values must never be committed or pasted into chat. Do not start a release build until the owner confirms secure configuration.
+
+> The first 3.0.0 workflow produced an Actions artifact, not a public release. Future releases must increment versionCode, keep package and signing identities unchanged, and pass the full coordinated Android + website release gate. The current APK and live website remain the rollback baseline.
+
+---
+
 # Similora Android — new independent build
 
 This directory contains the complete native source and build scripts for **org.similora.app**, version **2.0.8**. It is a new signing lineage and installs alongside `com.openrepertory.app.dev`; it does not overwrite or automatically decrypt the old app's records.
