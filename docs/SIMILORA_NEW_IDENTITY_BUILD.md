@@ -29,4 +29,4 @@ The build must not delete or replace the original clinical source, data, user in
 
 The workflow runs the repository's Python regression tests, pinned source/asset preparation, native Android compilation, APK package/version/signature checks, and signed update metadata/hash checks. It does not by itself prove every Android device interaction, server-side account state, AI provider account, or full data migration. A physical-phone acceptance test is mandatory before calling this production-ready.
 
-The first workflow creates a fresh signing identity once and uploads its private components only inside an encrypted owner backup. It does not publish an APK release or write private keys into Git.
+The first workflow creates a fresh signing identity once, uploads its private components only inside an encrypted owner backup, then commits only the public identity configuration and signed update manifest so the installed app can verify its update channel. It does not publish an APK release or write private keys into Git. The generator refuses to run again after the new identity is initialized; future releases must reuse the owner-backed keys.
