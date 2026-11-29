@@ -89,7 +89,7 @@ public final class AppUpdates {
         verifier.update(payload);
         if(!verifier.verify(Base64.decode(outer.getString("signature"),Base64.NO_WRAP)))throw new SecurityException("Invalid update signature");
         JSONObject p=new JSONObject(new String(payload,"UTF-8"));
-        if(p.getInt("schema")!=1||!"org.similora.app".equals(p.getString("packageName"))||!UpdateConfig.REPOSITORY.equals(p.getString("repository")))throw new SecurityException("Wrong update identity");
+        if(p.getInt("schema")!=1||!UpdateConfig.PACKAGE_NAME.equals(p.getString("packageName"))||!UpdateConfig.REPOSITORY.equals(p.getString("repository")))throw new SecurityException("Wrong update identity");
         Release r=new Release(p,envelope);URL url=new URL(r.url);
         String prefix="/"+UpdateConfig.REPOSITORY+"/releases/download/";
         if(!trustedUrl(url)||!"github.com".equals(url.getHost())||!url.getPath().startsWith(prefix)||url.getQuery()!=null||url.getPath().contains("..")
